@@ -189,6 +189,12 @@ function parseAlgebraView(value: string): "auto" | "show" | "hide" {
 	return "show";
 }
 
+function parseFiniteNumber(value: string): number | undefined {
+	if (value === "") return undefined;
+	const n = Number(value);
+	return Number.isFinite(n) ? n : undefined;
+}
+
 export function parseGeoGebraBlock(source: string): ParsedGeoGebraBlock {
 	const result: ParsedGeoGebraBlock = {};
 	for (const rawLine of source.split("\n")) {
@@ -263,17 +269,21 @@ export function parseGeoGebraBlock(source: string): ParsedGeoGebraBlock {
 			case "showstylebar":
 				result.allowStyleBar = parseBool(value);
 				break;
-			case "minX":
-				result.minX = Number(value);
+			case "minx":
+			case "xmin":
+				result.minX = parseFiniteNumber(value);
 				break;
-			case "maxX":
-				result.maxX = Number(value);
+			case "maxx":
+			case "xmax":
+				result.maxX = parseFiniteNumber(value);
 				break;
-			case "minY":
-				result.minY = Number(value);
+			case "miny":
+			case "ymin":
+				result.minY = parseFiniteNumber(value);
 				break;
-			case "maxY":
-				result.maxY = Number(value);
+			case "maxy":
+			case "ymax":
+				result.maxY = parseFiniteNumber(value);
 				break;
 		}
 	}

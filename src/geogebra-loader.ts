@@ -299,24 +299,11 @@ export async function mountGeoGebraApplet(
 		if (status.isConnected) status.remove();
 	};
 
-	const {
-		minX = -0.5,
-		maxX = -0.5,
-		minY = -0.5,
-		maxY = -0.5,
-	} = {
-		minX: options.minX ? options.minX : -0.5,
-		maxX: options.maxX ? options.maxX : -0.5,
-		minY: options.minY ? options.minY : -0.5,
-		maxY: options.maxY ? options.maxY : -0.5,
-	};
-
 	const syncSize = () => {
 		if (revoked || !webview.isConnected) return;
 		const { w, h } = measure();
 		boxW = w;
 		boxH = h;
-
 
 		applyWebviewBox(w, h);
 		if (!webviewReady || w < 2 || h < 2) return;
@@ -328,7 +315,6 @@ export async function mountGeoGebraApplet(
   try {
     if (window.ggbApplet && typeof window.ggbApplet.setSize === "function") {
       window.ggbApplet.setSize(w, h);
-			window.ggbApplet.setCoordSystem(${minX}, ${maxX}, ${minY}, ${maxY});
     }
   } catch (e) {}
   try { window.dispatchEvent(new Event("resize")); } catch (e) {}
@@ -724,6 +710,33 @@ function buildAppletHtml(
 	const enableRightClickJson = JSON.stringify(!!settings.enableRightClick);
 	const fallbackW = JSON.stringify(width);
 	const fallbackH = JSON.stringify(height);
+	const hasCoordBounds =
+		typeof options.minX === "number" ||
+		typeof options.maxX === "number" ||
+		typeof options.minY === "number" ||
+		typeof options.maxY === "number";
+	const coordBoundsJson = JSON.stringify(
+		hasCoordBounds
+			? {
+					minX:
+						typeof options.minX === "number" && Number.isFinite(options.minX)
+							? options.minX
+							: null,
+					maxX:
+						typeof options.maxX === "number" && Number.isFinite(options.maxX)
+							? options.maxX
+							: null,
+					minY:
+						typeof options.minY === "number" && Number.isFinite(options.minY)
+							? options.minY
+							: null,
+					maxY:
+						typeof options.maxY === "number" && Number.isFinite(options.maxY)
+							? options.maxY
+							: null,
+				}
+			: null
+	);
 
 	return `<!DOCTYPE html>
 <html>
@@ -796,6 +809,45 @@ function buildAppletHtml(
       } catch (e) {}
     }
   }
+  var coordBounds = ${coordBoundsJson};
+  function resolveBounds(api) {
+    if (!coordBounds) return null;
+    var xMin = coordBounds.minX;
+    var xMax = coordBounds.maxX;
+    var yMin = coordBounds.minY;
+    var yMax = coordBounds.maxY;
+    if (xMin == null || xMax == null || yMin == null || yMax == null) {
+      var props = null;
+      try {
+        if (api && typeof api.getViewProperties === "function") {
+          var raw = api.getViewProperties(1);
+          props = typeof raw === "string" ? JSON.parse(raw) : raw;
+        }
+      } catch (e) {}
+      var curXMin = props && typeof props.xMin === "number" ? props.xMin : -5;
+      var curYMin = props && typeof props.yMin === "number" ? props.yMin : -5;
+      var curXMax = props && typeof props.xMin === "number" && typeof props.width === "number" && typeof props.invXscale === "number"
+        ? props.xMin + props.width * props.invXscale
+        : 5;
+      var curYMax = props && typeof props.yMin === "number" && typeof props.height === "number" && typeof props.invYscale === "number"
+        ? props.yMin + props.height * props.invYscale
+        : 5;
+      if (xMin == null) xMin = curXMin;
+      if (xMax == null) xMax = curXMax;
+      if (yMin == null) yMin = curYMin;
+      if (yMax == null) yMax = curYMax;
+    }
+    if (!(xMin < xMax && yMin < yMax)) return null;
+    return [xMin, xMax, yMin, yMax];
+  }
+  function applyCoordSystem(api) {
+    if (!api || typeof api.setCoordSystem !== "function") return;
+    var bounds = resolveBounds(api);
+    if (!bounds) return;
+    try {
+      api.setCoordSystem(bounds[0], bounds[1], bounds[2], bounds[3]);
+    } catch (e) {}
+  }
   try {
     var params = ${paramsJson};
     var initial = hostSize();
@@ -804,8 +856,9 @@ function buildAppletHtml(
     params.appletOnLoad = function (api) {
       applyUi(api);
       applySize(api);
-      window.setTimeout(function () { applyUi(api); applySize(api); }, 0);
-      window.setTimeout(function () { applyUi(api); applySize(api); }, 250);
+      applyCoordSystem(api);
+      window.setTimeout(function () { applyUi(api); applySize(api); applyCoordSystem(api); }, 0);
+      window.setTimeout(function () { applyUi(api); applySize(api); applyCoordSystem(api); }, 250);
       document.documentElement.setAttribute("data-ggb-ready", "1");
     };
     if (typeof GGBApplet !== "function") {

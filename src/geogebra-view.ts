@@ -1,5 +1,6 @@
 import { FileView, TFile, WorkspaceLeaf } from "obsidian";
 import type GeoGebraPlugin from "./main";
+import { t } from "./i18n";
 import {
 	arrayBufferToBase64,
 	mountGeoGebraApplet,
@@ -55,7 +56,7 @@ export class GeoGebraView extends FileView {
 		this.contentEl.addClass("geogebra-file-view");
 
 		const status = this.contentEl.createDiv({ cls: "geogebra-status" });
-		status.setText("正在加载 GeoGebra…");
+		status.setText(t("view.onLoadFile.Loading"));
 
 		const host = this.contentEl.createDiv({ cls: "geogebra-embed" });
 

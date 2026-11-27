@@ -1,5 +1,6 @@
 import { MarkdownRenderChild, Notice, TFile } from "obsidian";
 import type GeoGebraPlugin from "./main";
+import { t } from "./i18n";
 import {
 	applyEmbedBoxSize,
 	arrayBufferToBase64,
@@ -147,7 +148,7 @@ export class GeoGebraRenderChild extends MarkdownRenderChild {
 		applyEmbedBoxSize(this.containerEl, width, height);
 
 		const status = this.containerEl.createDiv({ cls: "geogebra-status" });
-		status.setText("正在加载 GeoGebra…");
+		status.setText(t("renderer.render.Loading"));
 
 		try {
 			const file = this.file ?? this.resolveFile(config);
@@ -160,7 +161,7 @@ export class GeoGebraRenderChild extends MarkdownRenderChild {
 				if (token !== this.generation) return;
 				ggbBase64 = arrayBufferToBase64(data);
 			} else if (!materialId) {
-				throw new Error("未指定 .ggb 文件或 material_id");
+				throw new Error(t("renderer.render.NoSource"));
 			}
 
 			if (token !== this.generation) return;
@@ -201,7 +202,7 @@ export class GeoGebraRenderChild extends MarkdownRenderChild {
 			const message = error instanceof Error ? error.message : String(error);
 			status.setText(message);
 			status.addClass("geogebra-status-error");
-			new Notice(`GeoGebra: ${message}`);
+			new Notice(t("renderer.render.ErrorNotice", { message }));
 		}
 	}
 

@@ -17,6 +17,7 @@ import {
 	parseGeoGebraBlock,
 } from "./settings";
 import { GeoGebraSettingTab } from "./settings-tab";
+import { t } from "./i18n";
 
 interface EmbedRegistry {
 	registerExtension: (
@@ -172,7 +173,7 @@ export default class GeoGebraPlugin extends Plugin {
 				try {
 					await applet.remount();
 				} catch (error) {
-					console.error("GeoGebra: remount after settings change failed", error);
+					console.error(t("main.refreshLiveApplets.RemountFailed"), error);
 				}
 			})
 		);
@@ -284,7 +285,7 @@ export default class GeoGebraPlugin extends Plugin {
 				paths.push(await this.importGgbFile(file, sourcePath));
 			} catch (error) {
 				const message = error instanceof Error ? error.message : String(error);
-				new Notice(`GeoGebra: ${message}`);
+				new Notice(t("main.collectGgbPathsFromEvent.ImportFailed", { message }));
 			}
 		}
 
@@ -310,7 +311,7 @@ export default class GeoGebraPlugin extends Plugin {
 				: ((info as MarkdownFileInfo).file?.path ?? "");
 		const paths = await this.collectGgbPathsFromEvent(evt, sourcePath);
 		if (paths.length === 0) {
-			new Notice("GeoGebra: 未找到可插入的 .ggb 文件");
+			new Notice(t("main.insertWikiEmbedsFromEvent.NoFiles"));
 			return;
 		}
 

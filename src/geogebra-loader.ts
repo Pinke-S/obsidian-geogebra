@@ -10,6 +10,7 @@ import {
 } from "obsidian";
 import type { GeoGebraPluginSettings } from "./settings";
 import { stripWikiTarget } from "./settings";
+import { t } from "./i18n";
 
 /**
  * Embedding strategy:
@@ -66,7 +67,7 @@ export function resolveGgbFile(
 ): TFile {
 	const name = stripWikiTarget(raw).replace(/\\/g, "/").replace(/^\.\//, "");
 	if (!name) {
-		throw new Error("未指定 .ggb 文件");
+		throw new Error(t("loader.resolveGgbFile.NoFile"));
 	}
 
 	const fromLink = app.metadataCache.getFirstLinkpathDest(name, sourcePath);
@@ -76,9 +77,7 @@ export function resolveGgbFile(
 	if (byPath instanceof TFile) return byPath;
 
 	// Prefer an explicit vault path over scanning the whole vault.
-	throw new Error(
-		`找不到文件: ${raw}（请使用库内完整路径，例如 GeoGebra/demo.ggb）`
-	);
+	throw new Error(t("loader.resolveGgbFile.FileNotFound", { raw }));
 }
 
 export function arrayBufferToBase64(buffer: ArrayBuffer): string {
@@ -208,14 +207,12 @@ export async function mountGeoGebraApplet(
 	ctx: MountContext
 ): Promise<MountedApplet> {
 	if (!Platform.isDesktopApp) {
-		throw new Error(
-			"交互式 GeoGebra 目前仅支持桌面端（需 Electron webview，与 Excalidraw/Web Viewer 相同）。"
-		);
+		throw new Error(t("loader.mountGeoGebraApplet.UnsupportedPlatform"));
 	}
 
 	const adapter = ctx.plugin.app.vault.adapter;
 	if (!(adapter instanceof FileSystemAdapter)) {
-		throw new Error("当前 vault 不是本地文件系统，无法创建 GeoGebra runtime。");
+		throw new Error(t("loader.mountGeoGebraApplet.RemoteVault"));
 	}
 
 	const height = resolveEmbedBox(options).height;
@@ -230,21 +227,19 @@ export async function mountGeoGebraApplet(
 	const hostOwnsReset = canSave;
 	const effectiveOptions: AppletOptions = hostOwnsReset
 		? {
-				...options,
-				settings: { ...options.settings, showResetIcon: false },
-			}
+			...options,
+			settings: { ...options.settings, showResetIcon: false },
+		}
 		: options;
 
 	const status = container.createDiv({ cls: "geogebra-status geogebra-status-overlay" });
-	status.setText("正在加载 GeoGebra…");
+	status.setText(t("loader.mountGeoGebraApplet.Loading"));
 
 	const stage = container.createDiv({ cls: "geogebra-stage" });
 
 	const webview = createWebviewElement();
 	if (!webview) {
-		throw new Error(
-			"当前 Obsidian 未启用 Electron webview。请使用桌面版 Obsidian（与 Excalidraw 外链嵌入相同依赖）。"
-		);
+		throw new Error(t("loader.mountGeoGebraApplet.NoWebview"));
 	}
 
 	webview.addClass("geogebra-webview");
@@ -271,8 +266,8 @@ export async function mountGeoGebraApplet(
 		const h = Math.max(
 			Math.floor(
 				box.clientHeight ||
-					box.getBoundingClientRect().height ||
-					height
+				box.getBoundingClientRect().height ||
+				height
 			),
 			120
 		);
@@ -339,7 +334,7 @@ export async function mountGeoGebraApplet(
 
 	const getBase64 = async (): Promise<string> => {
 		if (revoked || !webview.isConnected) {
-			throw new Error("GeoGebra 已卸载，无法导出");
+			throw new Error(t("loader.getBase64.Unmounted"));
 		}
 		const result = await webview.executeJavaScript(
 			`(function () {
@@ -347,7 +342,7 @@ export async function mountGeoGebraApplet(
     try {
       var api = window.ggbApplet;
       if (!api || typeof api.getBase64 !== "function") {
-        reject(new Error("GeoGebra API 尚未就绪"));
+        reject(new Error(${JSON.stringify(t("loader.getBase64.ApiNotReady"))}));
         return;
       }
       var done = false;
@@ -355,7 +350,7 @@ export async function mountGeoGebraApplet(
         if (done) return;
         done = true;
         if (typeof value === "string" && value.length > 0) resolve(value);
-        else reject(new Error("getBase64 返回为空"));
+        else reject(new Error(${JSON.stringify(t("loader.getBase64.EmptyResult"))}));
       };
       try {
         api.getBase64(function (b64) { finish(b64); });
@@ -367,7 +362,7 @@ export async function mountGeoGebraApplet(
         }
       }
       window.setTimeout(function () {
-        if (!done) reject(new Error("导出 .ggb 超时"));
+        if (!done) reject(new Error(${JSON.stringify(t("loader.getBase64.Timeout"))}));
       }, 20000);
     } catch (e) {
       reject(e);
@@ -377,20 +372,20 @@ export async function mountGeoGebraApplet(
 			true
 		);
 		if (typeof result !== "string" || !result) {
-			throw new Error("无法导出当前构造");
+			throw new Error(t("loader.getBase64.ExportFailed"));
 		}
 		return result;
 	};
 
 	const reset = async (): Promise<void> => {
 		if (revoked || !webview.isConnected) {
-			throw new Error("GeoGebra 已卸载，无法重置");
+			throw new Error(t("loader.reset.Unmounted"));
 		}
 		await webview.executeJavaScript(
 			`(function () {
   var api = window.ggbApplet;
   if (!api || typeof api.reset !== "function") {
-    throw new Error("GeoGebra API 尚未就绪");
+    throw new Error(${JSON.stringify(t("loader.reset.ApiNotReady"))});
   }
   api.reset();
   return true;
@@ -402,7 +397,7 @@ export async function mountGeoGebraApplet(
 	const save = async (): Promise<void> => {
 		const file = options.saveFile;
 		if (!file) {
-			throw new Error("当前嵌入没有可写入的本地 .ggb 文件（远端 material 无法直接覆盖）");
+			throw new Error(t("loader.save.NoLocalFile"));
 		}
 		const b64 = await getBase64();
 		const buffer = base64ToArrayBuffer(b64);
@@ -413,25 +408,24 @@ export async function mountGeoGebraApplet(
 		if (!canSave) return;
 		/** Vertical stack under GeoGebra's style-bar toggle (graphics top-right). */
 		const actions = container.createDiv({ cls: "geogebra-side-actions" });
-		actions.setAttr(
-			"title",
-			"位于「显示/隐藏样式栏」下方：重置与保存"
-		);
+		actions.setAttr("title", t("loader.sideActions.GroupTitle"));
 
 		const resetBtn = actions.createEl("button", {
 			cls: "geogebra-action-btn",
-			text: "重置",
+			text: t("loader.sideActions.Reset"),
 			attr: {
 				type: "button",
-				title: "恢复到打开时的构造（与 GeoGebra 重置图标相同）",
+				title: t("loader.sideActions.ResetTitle"),
 			},
 		});
 		const saveBtn = actions.createEl("button", {
 			cls: "geogebra-action-btn",
-			text: "保存",
+			text: t("loader.sideActions.Save"),
 			attr: {
 				type: "button",
-				title: `保存到 ${options.saveFile?.path ?? ".ggb"}`,
+				title: t("loader.sideActions.SaveTitle", {
+					path: options.saveFile?.path ?? ".ggb",
+				}),
 			},
 		});
 
@@ -439,9 +433,11 @@ export async function mountGeoGebraApplet(
 		const run = (
 			btn: HTMLButtonElement,
 			label: string,
+			busyText: string,
 			work: () => Promise<void>,
 			okText: string,
-			okNotice: string
+			okNotice: string,
+			failNotice: (message: string) => string
 		) => {
 			btn.addEventListener("click", (evt) => {
 				evt.preventDefault();
@@ -450,7 +446,7 @@ export async function mountGeoGebraApplet(
 				busy = true;
 				resetBtn.disabled = true;
 				saveBtn.disabled = true;
-				btn.setText(`${label}中…`);
+				btn.setText(busyText);
 				void (async () => {
 					try {
 						await work();
@@ -462,7 +458,7 @@ export async function mountGeoGebraApplet(
 					} catch (error) {
 						const message =
 							error instanceof Error ? error.message : String(error);
-						new Notice(`GeoGebra ${label}失败: ${message}`);
+						new Notice(failNotice(message));
 						btn.setText(label);
 					} finally {
 						busy = false;
@@ -475,17 +471,25 @@ export async function mountGeoGebraApplet(
 
 		run(
 			resetBtn,
-			"重置",
+			t("loader.sideActions.Reset"),
+			t("loader.sideActions.Resetting"),
 			reset,
-			"已重置",
-			`GeoGebra: 已重置 ${options.saveFile?.name ?? ""}`
+			t("loader.sideActions.ResetDone"),
+			t("loader.sideActions.ResetNotice", {
+				name: options.saveFile?.name ?? "",
+			}),
+			(message) => t("loader.sideActions.ResetFailed", { message })
 		);
 		run(
 			saveBtn,
-			"保存",
+			t("loader.sideActions.Save"),
+			t("loader.sideActions.Saving"),
 			save,
-			"已保存",
-			`GeoGebra: 已保存 ${options.saveFile?.name ?? ""}`
+			t("loader.sideActions.Saved"),
+			t("loader.sideActions.SaveNotice", {
+				name: options.saveFile?.name ?? "",
+			}),
+			(message) => t("loader.sideActions.SaveFailed", { message })
 		);
 	};
 
@@ -581,7 +585,7 @@ async function writeRuntimeHtml(
 ): Promise<{ fileUrl: string; cleanup: () => void }> {
 	const pluginDirName = plugin.manifest.dir;
 	if (!pluginDirName) {
-		throw new Error("无法解析插件目录（manifest.dir 为空）");
+		throw new Error(t("loader.writeRuntimeHtml.NoPluginDir"));
 	}
 
 	const runtimeDir = normalizePath(`${pluginDirName}/.runtime`);
@@ -786,7 +790,7 @@ function buildAppletHtml(
       document.documentElement.setAttribute("data-ggb-ready", "1");
     };
     if (typeof GGBApplet !== "function") {
-      fail("无法加载 GeoGebra 引擎，请检查网络是否能访问 geogebra.org");
+      fail(${JSON.stringify(t("loader.buildAppletHtml.EngineLoadFailed"))});
       return;
     }
     var applet = new GGBApplet(params, true);

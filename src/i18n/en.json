@@ -1,5 +1,5 @@
 {
-	"Applet.language": "en",+
+	"Applet.language": "en",
 	"loader.resolveGgbFile.NoFile": "No .ggb file specified.",
 	"loader.resolveGgbFile.FileNotFound": "File not found: {raw} (please use the full path within the library, e.g. GeoGebra/demo.ggb).",
 	"loader.mountGeoGebraApplet.UnsupportedPlatform": "Interactive GeoGebra is currently only supported on desktop (requires an Electron webview, same as Excalidraw/Web Viewer).",

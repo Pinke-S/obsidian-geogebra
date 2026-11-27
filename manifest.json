@@ -1,7 +1,7 @@
 {
-	"id": "geogebra(Forked)",
-	"name": "GeoGebra(Forked)",
-	"version": "0.3.6",
+	"id": "geogebra-forked",
+	"name": "GeoGebra (Forked)",
+	"version": "0.4.6",
 	"minAppVersion": "1.5.0",
 	"description": "Drag .ggb files into notes and interact with GeoGebra constructions inline.",
 	"author": "vanabel (Forked by Pinke)",

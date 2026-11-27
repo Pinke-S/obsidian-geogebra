@@ -7,7 +7,7 @@ import {
 } from "obsidian";
 import type GeoGebraPlugin from "./main";
 import { DEFAULT_SETTINGS, type GeoGebraPluginSettings } from "./settings";
-import { t } from "./i18n";
+import { setLanguage, SupportedLanguages, t } from "./i18n";
 
 function getAppNameOptions(): Record<GeoGebraPluginSettings["appName"], string> {
 	return {
@@ -36,6 +36,8 @@ function getLanguageOptions(): Record<
 > {
 	return {
 		en: t("settings.shownLanguage.en"),
+		da: t("settings.shownLanguage.da"),
+		zh: t("settings.shownLanguage.zh"),
 	};
 }
 
@@ -168,6 +170,9 @@ export class GeoGebraSettingTab extends PluginSettingTab {
 				String(value ?? "").trim() || DEFAULT_SETTINGS.deployScriptUrl;
 			await this.plugin.saveSettings();
 			return;
+		}
+		if (key === "shownLanguage" && typeof value === "string") {
+			setLanguage(value as SupportedLanguages);
 		}
 		if (requireApiVersion("1.13.0")) {
 			await super.setControlValue(key, value);
@@ -365,6 +370,7 @@ export class GeoGebraSettingTab extends PluginSettingTab {
 				dropdown.onChange(async (value) => {
 					this.plugin.settings.shownLanguage =
 						value as GeoGebraPluginSettings["shownLanguage"];
+					setLanguage(value as SupportedLanguages);
 					await this.plugin.saveSettings();
 				});
 			});

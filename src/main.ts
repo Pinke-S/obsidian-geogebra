@@ -17,7 +17,7 @@ import {
 	parseGeoGebraBlock,
 } from "./settings";
 import { GeoGebraSettingTab } from "./settings-tab";
-import { t } from "./i18n";
+import { isSupportedLanguage, setLanguage, t } from "./i18n";
 
 interface EmbedRegistry {
 	registerExtension: (
@@ -144,6 +144,10 @@ export default class GeoGebraPlugin extends Plugin {
 		if (typeof this.settings.showSaveButton !== "boolean") {
 			this.settings.showSaveButton = DEFAULT_SETTINGS.showSaveButton;
 		}
+		if (!isSupportedLanguage(this.settings.shownLanguage)) {
+			this.settings.shownLanguage = DEFAULT_SETTINGS.shownLanguage;
+		}
+		setLanguage(this.settings.shownLanguage);
 	}
 
 	async saveSettings(): Promise<void> {

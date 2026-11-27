@@ -1,6 +1,26 @@
 import en from "./en.json";
+import da from "./da.json";
+import zh from "./zh.json";
 
-export type SupportedLanguages = "en";
+export type SupportedLanguages = "en" | "da" | "zh";
+
+const translations = {
+	en,
+	da,
+	zh,
+} satisfies Record<SupportedLanguages, typeof en>;
+
+let currentLanguage: SupportedLanguages = "en";
+
+export function isSupportedLanguage(value: unknown): value is SupportedLanguages {
+	return typeof value === "string" && value in translations;
+}
+
+export function setLanguage(language: SupportedLanguages) {
+	if (isSupportedLanguage(language)) {
+		currentLanguage = language;
+	}
+}
 
 /** Every text key, taken from `da.json`, so a missing or misspelt key fails in `tsc`. */
 export type TextKey = keyof typeof en;
@@ -26,8 +46,10 @@ const texts: Record<TextKey, string> = en;
  * @returns The text with the placeholders filled in.
  */
 export function t(key: TextKey, params: TextParams = {}): string {
-	return texts[key].replace(/\{(\w+)\}/g, (match, name: string) =>
-		name in params ? String(params[name]) : match,
+	return translations[currentLanguage][key].replace(
+		/\{(\w+)\}/g,
+		(match, name: string) =>
+			name in params ? String(params[name]) : match,
 	);
 }
 

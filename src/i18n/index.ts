@@ -1,7 +1,9 @@
-import da from "./en.json";
+import en from "./en.json";
+
+export type SupportedLanguages = "en";
 
 /** Every text key, taken from `da.json`, so a missing or misspelt key fails in `tsc`. */
-export type TextKey = keyof typeof da;
+export type TextKey = keyof typeof en;
 
 /** `K` without `_one`, or `never` if `K` does not end in `_one`. */
 type WithoutOne<K> = K extends `${infer B}_one` ? B : never;
@@ -11,7 +13,7 @@ export type PluralKey = WithoutOne<TextKey>;
 
 export type TextParams = Record<string, string | number>;
 
-const texts: Record<TextKey, string> = da;
+const texts: Record<TextKey, string> = en;
 
 /**
  * Looks up a text shown in the app. Another language is added as a JSON file

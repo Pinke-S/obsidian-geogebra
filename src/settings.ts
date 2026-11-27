@@ -1,3 +1,6 @@
+import { SupportedLanguages } from "./i18n";
+
+
 export interface GeoGebraPluginSettings {
 	height: number;
 	width: number | "100%";
@@ -21,6 +24,8 @@ export interface GeoGebraPluginSettings {
 	attachmentFolder: string;
 	deployScriptUrl: string;
 	preferWikiEmbed: boolean;
+	shownLanguage: SupportedLanguages;
+
 }
 
 export const DEFAULT_SETTINGS: GeoGebraPluginSettings = {
@@ -39,6 +44,7 @@ export const DEFAULT_SETTINGS: GeoGebraPluginSettings = {
 	attachmentFolder: "GeoGebra",
 	deployScriptUrl: "https://www.geogebra.org/apps/deployggb.js",
 	preferWikiEmbed: true,
+	shownLanguage: "en"
 };
 
 export interface ParsedGeoGebraBlock {
@@ -53,6 +59,10 @@ export interface ParsedGeoGebraBlock {
 	showAlgebraView?: "auto" | "show" | "hide";
 	showMenuBar?: boolean;
 	allowStyleBar?: boolean;
+	minX?: number;
+	maxX?: number;
+	minY?: number;
+	maxY?: number;
 }
 
 /** Image-like wiki alias: `400`, `400x300`, `caption`, or `400|caption`. */
@@ -252,6 +262,18 @@ export function parseGeoGebraBlock(source: string): ParsedGeoGebraBlock {
 			case "allowstylebar":
 			case "showstylebar":
 				result.allowStyleBar = parseBool(value);
+				break;
+			case "minX":
+				result.minX = Number(value);
+				break;
+			case "maxX":
+				result.maxX = Number(value);
+				break;
+			case "minY":
+				result.minY = Number(value);
+				break;
+			case "maxY":
+				result.maxY = Number(value);
 				break;
 		}
 	}

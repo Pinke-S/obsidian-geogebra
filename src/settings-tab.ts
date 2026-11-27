@@ -7,23 +7,37 @@ import {
 } from "obsidian";
 import type GeoGebraPlugin from "./main";
 import { DEFAULT_SETTINGS, type GeoGebraPluginSettings } from "./settings";
+import { t } from "./i18n";
 
-const APP_NAME_OPTIONS: Record<GeoGebraPluginSettings["appName"], string> = {
-	classic: "Classic",
-	graphing: "Graphing",
-	geometry: "Geometry",
-	"3d": "3D Calculator",
-	suite: "Calculator Suite",
-};
+function getAppNameOptions(): Record<GeoGebraPluginSettings["appName"], string> {
+	return {
+		classic: t("settings.appName.classic"),
+		graphing: t("settings.appName.graphing"),
+		geometry: t("settings.appName.geometry"),
+		"3d": t("settings.appName.3d"),
+		suite: t("settings.appName.suite"),
+	};
+}
 
-const ALGEBRA_VIEW_OPTIONS: Record<
+function getAlgebraViewOptions(): Record<
 	GeoGebraPluginSettings["showAlgebraView"],
 	string
-> = {
-	auto: "Keep from .ggb file",
-	show: "Always show",
-	hide: "Always hide",
-};
+> {
+	return {
+		auto: t("settings.algebraView.auto"),
+		show: t("settings.algebraView.show"),
+		hide: t("settings.algebraView.hide"),
+	};
+}
+
+function getLanguageOptions(): Record<
+	GeoGebraPluginSettings["shownLanguage"],
+	string
+> {
+	return {
+		en: t("settings.shownLanguage.en"),
+	};
+}
 
 export class GeoGebraSettingTab extends PluginSettingTab {
 	plugin: GeoGebraPlugin;
@@ -37,8 +51,8 @@ export class GeoGebraSettingTab extends PluginSettingTab {
 	getSettingDefinitions(): SettingDefinitionItem[] {
 		return [
 			{
-				name: "Default height",
-				desc: "Applet height in pixels",
+				name: t("settings.height.Name"),
+				desc: t("settings.height.Desc"),
 				control: {
 					type: "number",
 					key: "height",
@@ -48,85 +62,95 @@ export class GeoGebraSettingTab extends PluginSettingTab {
 				},
 			},
 			{
-				name: "App type",
-				desc: "Default GeoGebra app when opening .ggb files",
+				name: t("settings.appName.Name"),
+				desc: t("settings.appName.Desc"),
 				control: {
 					type: "dropdown",
 					key: "appName",
-					options: APP_NAME_OPTIONS,
+					options: getAppNameOptions(),
 					defaultValue: DEFAULT_SETTINGS.appName,
 				},
 			},
 			{
-				name: "Show toolbar",
+				name: t("settings.showToolBar.Name"),
 				control: { type: "toggle", key: "showToolBar" },
 			},
 			{
-				name: "Show algebra input",
-				desc: "Bottom command input bar (not the left Algebra View panel)",
+				name: t("settings.showAlgebraInput.Name"),
+				desc: t("settings.showAlgebraInput.Desc"),
 				control: { type: "toggle", key: "showAlgebraInput" },
 			},
 			{
-				name: "Algebra view panel",
-				desc: "Left object list panel; auto keeps the layout saved in the .ggb file",
+				name: t("settings.showAlgebraView.Name"),
+				desc: t("settings.showAlgebraView.Desc"),
 				control: {
 					type: "dropdown",
 					key: "showAlgebraView",
-					options: ALGEBRA_VIEW_OPTIONS,
+					options: getAlgebraViewOptions(),
 					defaultValue: DEFAULT_SETTINGS.showAlgebraView,
 				},
 			},
 			{
-				name: "Show menu bar",
-				desc: "Needed for View ▸ Algebra and Options ▸ Graphics at runtime",
+				name: t("settings.showMenuBar.Name"),
+				desc: t("settings.showMenuBar.Desc"),
 				control: { type: "toggle", key: "showMenuBar" },
 			},
 			{
-				name: "Allow style bar",
-				desc: "Graphics style bar (axes / grid toggles); useful if context-menu grid dialog fails in webview",
+				name: t("settings.allowStyleBar.Name"),
+				desc: t("settings.allowStyleBar.Desc"),
 				control: { type: "toggle", key: "allowStyleBar" },
 			},
 			{
-				name: "Enable right-click",
-				desc: "Often broken in Electron webview; prefer Allow style bar for axes/grid",
+				name: t("settings.enableRightClick.Name"),
+				desc: t("settings.enableRightClick.Desc"),
 				control: { type: "toggle", key: "enableRightClick" },
 			},
 			{
-				name: "Enable shift-drag zoom",
+				name: t("settings.enableShiftDragZoom.Name"),
 				control: { type: "toggle", key: "enableShiftDragZoom" },
 			},
 			{
-				name: "Show reset icon",
+				name: t("settings.showResetIcon.Name"),
 				control: { type: "toggle", key: "showResetIcon" },
 			},
 			{
-				name: "Show save button",
-				desc: "Vertical Reset + Save under the style-bar toggle (local .ggb only)",
+				name: t("settings.showSaveButton.Name"),
+				desc: t("settings.showSaveButton.Desc"),
 				control: { type: "toggle", key: "showSaveButton" },
 			},
 			{
-				name: "Attachment folder",
-				desc: "Vault-relative folder used when dropping external .ggb files",
+				name: t("settings.attachmentFolder.Name"),
+				desc: t("settings.attachmentFolder.Desc"),
 				control: {
 					type: "text",
 					key: "attachmentFolder",
-					placeholder: "GeoGebra",
+					placeholder: DEFAULT_SETTINGS.attachmentFolder,
 					defaultValue: DEFAULT_SETTINGS.attachmentFolder,
 				},
 			},
 			{
-				name: "Prefer wiki embed on drop",
-				desc: "Insert ![[file.ggb]] instead of a geogebra code block",
+				name: t("settings.preferWikiEmbed.Name"),
+				desc: t("settings.preferWikiEmbed.Desc"),
 				control: { type: "toggle", key: "preferWikiEmbed" },
 			},
 			{
-				name: "deployggb.js URL",
-				desc: "CDN or self-hosted GeoGebra loader script",
+				name: t("settings.deployScriptUrl.Name"),
+				desc: t("settings.deployScriptUrl.Desc"),
 				control: {
 					type: "text",
 					key: "deployScriptUrl",
 					placeholder: DEFAULT_SETTINGS.deployScriptUrl,
 					defaultValue: DEFAULT_SETTINGS.deployScriptUrl,
+				},
+			},
+			{
+				name: t("settings.shownLanguage.Name"),
+				desc: t("settings.shownLanguage.Desc"),
+				control: {
+					type: "dropdown",
+					key: "shownLanguage",
+					options: getLanguageOptions(),
+					defaultValue: DEFAULT_SETTINGS.shownLanguage,
 				},
 			},
 		];
@@ -158,8 +182,8 @@ export class GeoGebraSettingTab extends PluginSettingTab {
 		containerEl.empty();
 
 		new Setting(containerEl)
-			.setName("Default height")
-			.setDesc("Applet height in pixels")
+			.setName(t("settings.height.Name"))
+			.setDesc(t("settings.height.Desc"))
 			.addText((text) =>
 				text
 					.setPlaceholder("500")
@@ -174,10 +198,10 @@ export class GeoGebraSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("App type")
-			.setDesc("Default GeoGebra app when opening .ggb files")
+			.setName(t("settings.appName.Name"))
+			.setDesc(t("settings.appName.Desc"))
 			.addDropdown((dropdown) => {
-				dropdown.addOptions(APP_NAME_OPTIONS);
+				dropdown.addOptions(getAppNameOptions());
 				dropdown.setValue(this.plugin.settings.appName);
 				dropdown.onChange(async (value) => {
 					this.plugin.settings.appName =
@@ -187,7 +211,7 @@ export class GeoGebraSettingTab extends PluginSettingTab {
 			});
 
 		new Setting(containerEl)
-			.setName("Show toolbar")
+			.setName(t("settings.showToolBar.Name"))
 			.addToggle((toggle) =>
 				toggle
 					.setValue(this.plugin.settings.showToolBar)
@@ -198,8 +222,8 @@ export class GeoGebraSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Show algebra input")
-			.setDesc("Bottom command input bar (not the left Algebra View panel)")
+			.setName(t("settings.showAlgebraInput.Name"))
+			.setDesc(t("settings.showAlgebraInput.Desc"))
 			.addToggle((toggle) =>
 				toggle
 					.setValue(this.plugin.settings.showAlgebraInput)
@@ -210,10 +234,10 @@ export class GeoGebraSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Algebra view panel")
-			.setDesc("Left object list panel; auto keeps the layout saved in the .ggb file")
+			.setName(t("settings.showAlgebraView.Name"))
+			.setDesc(t("settings.showAlgebraView.Desc"))
 			.addDropdown((dropdown) => {
-				dropdown.addOptions(ALGEBRA_VIEW_OPTIONS);
+				dropdown.addOptions(getAlgebraViewOptions());
 				dropdown.setValue(this.plugin.settings.showAlgebraView ?? "auto");
 				dropdown.onChange(async (value) => {
 					this.plugin.settings.showAlgebraView =
@@ -223,8 +247,8 @@ export class GeoGebraSettingTab extends PluginSettingTab {
 			});
 
 		new Setting(containerEl)
-			.setName("Show menu bar")
-			.setDesc("Needed for View ▸ Algebra and Options ▸ Graphics at runtime")
+			.setName(t("settings.showMenuBar.Name"))
+			.setDesc(t("settings.showMenuBar.Desc"))
 			.addToggle((toggle) =>
 				toggle
 					.setValue(this.plugin.settings.showMenuBar)
@@ -235,10 +259,8 @@ export class GeoGebraSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Allow style bar")
-			.setDesc(
-				"Graphics style bar (axes / grid toggles); useful if context-menu grid dialog fails in webview"
-			)
+			.setName(t("settings.allowStyleBar.Name"))
+			.setDesc(t("settings.allowStyleBar.Desc"))
 			.addToggle((toggle) =>
 				toggle
 					.setValue(this.plugin.settings.allowStyleBar)
@@ -249,10 +271,8 @@ export class GeoGebraSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Enable right-click")
-			.setDesc(
-				"Often broken in Electron webview; prefer Allow style bar for axes/grid"
-			)
+			.setName(t("settings.enableRightClick.Name"))
+			.setDesc(t("settings.enableRightClick.Desc"))
 			.addToggle((toggle) =>
 				toggle
 					.setValue(this.plugin.settings.enableRightClick)
@@ -263,7 +283,7 @@ export class GeoGebraSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Enable shift-drag zoom")
+			.setName(t("settings.enableShiftDragZoom.Name"))
 			.addToggle((toggle) =>
 				toggle
 					.setValue(this.plugin.settings.enableShiftDragZoom)
@@ -274,7 +294,7 @@ export class GeoGebraSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Show reset icon")
+			.setName(t("settings.showResetIcon.Name"))
 			.addToggle((toggle) =>
 				toggle
 					.setValue(this.plugin.settings.showResetIcon)
@@ -285,10 +305,8 @@ export class GeoGebraSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Show save button")
-			.setDesc(
-				"Vertical Reset + Save under the style-bar toggle (local .ggb only)"
-			)
+			.setName(t("settings.showSaveButton.Name"))
+			.setDesc(t("settings.showSaveButton.Desc"))
 			.addToggle((toggle) =>
 				toggle
 					.setValue(this.plugin.settings.showSaveButton)
@@ -299,11 +317,11 @@ export class GeoGebraSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Attachment folder")
-			.setDesc("Vault-relative folder used when dropping external .ggb files")
+			.setName(t("settings.attachmentFolder.Name"))
+			.setDesc(t("settings.attachmentFolder.Desc"))
 			.addText((text) =>
 				text
-					.setPlaceholder("GeoGebra")
+					.setPlaceholder(DEFAULT_SETTINGS.attachmentFolder)
 					.setValue(this.plugin.settings.attachmentFolder)
 					.onChange(async (value) => {
 						this.plugin.settings.attachmentFolder =
@@ -313,8 +331,8 @@ export class GeoGebraSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Prefer wiki embed on drop")
-			.setDesc("Insert ![[file.ggb]] instead of a geogebra code block")
+			.setName(t("settings.preferWikiEmbed.Name"))
+			.setDesc(t("settings.preferWikiEmbed.Desc"))
 			.addToggle((toggle) =>
 				toggle
 					.setValue(this.plugin.settings.preferWikiEmbed)
@@ -325,8 +343,8 @@ export class GeoGebraSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("deployggb.js URL")
-			.setDesc("CDN or self-hosted GeoGebra loader script")
+			.setName(t("settings.deployScriptUrl.Name"))
+			.setDesc(t("settings.deployScriptUrl.Desc"))
 			.addText((text) =>
 				text
 					.setPlaceholder(DEFAULT_SETTINGS.deployScriptUrl)
@@ -337,5 +355,18 @@ export class GeoGebraSettingTab extends PluginSettingTab {
 						await this.plugin.saveSettings();
 					})
 			);
+
+		new Setting(containerEl)
+			.setName(t("settings.shownLanguage.Name"))
+			.setDesc(t("settings.shownLanguage.Desc"))
+			.addDropdown((dropdown) => {
+				dropdown.addOptions(getLanguageOptions());
+				dropdown.setValue(this.plugin.settings.shownLanguage ?? "en");
+				dropdown.onChange(async (value) => {
+					this.plugin.settings.shownLanguage =
+						value as GeoGebraPluginSettings["shownLanguage"];
+					await this.plugin.saveSettings();
+				});
+			});
 	}
 }

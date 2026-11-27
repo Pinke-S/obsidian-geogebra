@@ -37,6 +37,10 @@ export interface AppletOptions {
 	ggbBase64?: string;
 	materialId?: string;
 	fillContainer?: boolean;
+	minX?: number;
+	maxX?: number;
+	minY?: number;
+	maxY?: number;
 	/** Local vault file to overwrite when the user clicks Save. */
 	saveFile?: TFile;
 }
@@ -295,11 +299,25 @@ export async function mountGeoGebraApplet(
 		if (status.isConnected) status.remove();
 	};
 
+	const {
+		minX = -0.5,
+		maxX = -0.5,
+		minY = -0.5,
+		maxY = -0.5,
+	} = {
+		minX: options.minX ? options.minX : -0.5,
+		maxX: options.maxX ? options.maxX : -0.5,
+		minY: options.minY ? options.minY : -0.5,
+		maxY: options.maxY ? options.maxY : -0.5,
+	};
+
 	const syncSize = () => {
 		if (revoked || !webview.isConnected) return;
 		const { w, h } = measure();
 		boxW = w;
 		boxH = h;
+
+
 		applyWebviewBox(w, h);
 		if (!webviewReady || w < 2 || h < 2) return;
 		// GeoGebra Apps API setSize — official way to change applet pixel size.
@@ -310,6 +328,7 @@ export async function mountGeoGebraApplet(
   try {
     if (window.ggbApplet && typeof window.ggbApplet.setSize === "function") {
       window.ggbApplet.setSize(w, h);
+			window.ggbApplet.setCoordSystem(${minX}, ${maxX}, ${minY}, ${maxY});
     }
   } catch (e) {}
   try { window.dispatchEvent(new Event("resize")); } catch (e) {}
@@ -687,7 +706,7 @@ function buildAppletHtml(
 		enableLabelDrags: true,
 		showResetIcon: settings.showResetIcon,
 		errorDialogsActive: true,
-		language: "zh",
+		language: t("Applet.language"),
 		preventFocus: false,
 		autoHeight: false,
 	};

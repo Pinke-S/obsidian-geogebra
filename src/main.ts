@@ -98,11 +98,11 @@ export default class GeoGebraPlugin extends Plugin {
 
 		this.addCommand({
 			id: "insert-code-block",
-			name: "Insert code block",
+			name: t("main.command.InsertCodeBlock"),
 			editorCallback: (editor) => {
 				const snippet = [
 					"```ggb",
-					"path/to/file.ggb",
+					t("main.command.CodeBlockSamplePath"),
 					"```",
 					"",
 				].join("\n");

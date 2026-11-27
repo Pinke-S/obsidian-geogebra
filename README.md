@@ -6,7 +6,7 @@ Embed interactive local GeoGebra (`.ggb`) constructions in Obsidian notes withou
 
 ## Install
 
-> The plugin ID is `geogebra`, and the installation directory must be `.obsidian/plugins/geogebra/`.  
+> The plugin ID is `geogebra`, and the installation directory must be `.obsidian/plugins/geogebra/`.
 > If you previously installed it under `obsidian-geogebra`, please delete the old folder and reinstall using the steps below (settings will not migrate automatically).
 
 ### Manual Installation (Recommended)
@@ -137,6 +137,10 @@ algebraView: show
 menu: true
 styleBar: true
 app: classic
+minX: -0.5;
+maxX: 5;
+minY: -0.5;
+maxY: 5;
 ```
 ````
 

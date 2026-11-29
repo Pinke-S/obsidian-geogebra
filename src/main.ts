@@ -9,6 +9,7 @@ import {
 	normalizePath,
 } from "obsidian";
 import { GeoGebraRenderChild } from "./geogebra-renderer";
+import { SnapshotCache } from "./geogebra-snapshot";
 import { GEOGEBRA_VIEW_TYPE, GeoGebraView } from "./geogebra-view";
 import {
 	DEFAULT_SETTINGS,
@@ -47,6 +48,7 @@ export interface LiveGeoGebraApplet {
 
 export default class GeoGebraPlugin extends Plugin {
 	settings: GeoGebraPluginSettings = DEFAULT_SETTINGS;
+	readonly snapshots = new SnapshotCache(this);
 	/** Open GeoGebra views / embeds that should remount when settings change. */
 	private readonly liveApplets = new Set<LiveGeoGebraApplet>();
 	private refreshLiveTimer: number | null = null;
@@ -117,6 +119,7 @@ export default class GeoGebraPlugin extends Plugin {
 				this.refreshLiveTimer = null;
 			}
 			this.liveApplets.clear();
+			this.snapshots.clearMemory();
 		});
 	}
 
@@ -237,7 +240,13 @@ export default class GeoGebraPlugin extends Plugin {
 			const embeds = el.querySelectorAll("span.internal-embed");
 			for (const span of Array.from(embeds)) {
 				if (!span.instanceOf(HTMLElement)) continue;
-				if (span.querySelector(".geogebra-webview, .geogebra-status")) continue;
+				if (
+					span.querySelector(
+						".geogebra-webview, .geogebra-status, .geogebra-print-snapshot"
+					)
+				) {
+					continue;
+				}
 
 				const rawSrc = span.getAttribute("src") ?? "";
 				const src = rawSrc.split("|")[0].trim();

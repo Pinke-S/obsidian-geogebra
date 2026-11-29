@@ -43,6 +43,10 @@ export interface AppletOptions {
 	maxY?: number;
 	/** Local vault file to overwrite when the user clicks Save. */
 	saveFile?: TFile;
+	/** Cached PNG data URL used behind the webview and during PDF/print export. */
+	initialSnapshot?: string;
+	/** Called whenever a fresh PNG data URL snapshot is captured from the applet. */
+	onSnapshot?: (dataUrl: string) => void;
 }
 
 export interface MountContext {
@@ -56,6 +60,8 @@ export interface MountedApplet {
 	getBase64: () => Promise<string>;
 	/** Write current construction back to saveFile, if available. */
 	save: () => Promise<void>;
+	/** Capture a PNG data URL of the current construction, if ready. */
+	captureSnapshot: () => Promise<string | null>;
 	canSave: boolean;
 }
 
@@ -241,6 +247,11 @@ export async function mountGeoGebraApplet(
 
 	const stage = container.createDiv({ cls: "geogebra-stage" });
 
+	const snapshotImg = stage.createEl("img", {
+		cls: "geogebra-print-snapshot",
+		attr: { alt: "" },
+	});
+
 	const webview = createWebviewElement();
 	if (!webview) {
 		throw new Error(t("loader.mountGeoGebraApplet.NoWebview"));
@@ -254,27 +265,35 @@ export async function mountGeoGebraApplet(
 	);
 	stage.appendChild(webview);
 
-	await new Promise<void>((resolve) =>
+	await new Promise<void>((resolve) => {
+		let settled = false;
+		const finish = () => {
+			if (settled) return;
+			settled = true;
+			resolve();
+		};
+		// Hidden/off-screen export containers may throttle rAF; don't block mount.
+		window.setTimeout(finish, 50);
 		window.requestAnimationFrame(() =>
-			window.requestAnimationFrame(() => resolve())
-		)
-	);
+			window.requestAnimationFrame(finish)
+		);
+	});
 
 	const measure = (): { w: number; h: number } => {
 		const box = stage;
+		const measuredW = Math.floor(
+			box.clientWidth || box.getBoundingClientRect().width
+		);
+		const measuredH = Math.floor(
+			box.clientHeight || box.getBoundingClientRect().height
+		);
+		const fallbackW = typeof width === "number" ? width : 700;
 		const minW = typeof width === "number" ? 80 : 320;
-		const w = Math.max(
-			Math.floor(box.clientWidth || box.getBoundingClientRect().width),
-			minW
-		);
-		const h = Math.max(
-			Math.floor(
-				box.clientHeight ||
-				box.getBoundingClientRect().height ||
-				height
-			),
-			120
-		);
+		const w =
+			measuredW > 0
+				? Math.max(measuredW, minW)
+				: Math.max(fallbackW, 80);
+		const h = Math.max(measuredH > 0 ? measuredH : height, 120);
 		return { w, h };
 	};
 
@@ -295,6 +314,18 @@ export async function mountGeoGebraApplet(
 	const cleanups: Array<() => void> = [];
 	let revoked = false;
 	let webviewReady = false;
+	let snapshotInFlight: Promise<string | null> | null = null;
+	let lastSnapshotAt = 0;
+
+	const applySnapshot = (dataUrl: string) => {
+		if (!dataUrl || revoked || !snapshotImg.isConnected) return;
+		snapshotImg.src = dataUrl;
+		container.addClass("geogebra-has-snapshot");
+	};
+	if (options.initialSnapshot) {
+		applySnapshot(options.initialSnapshot);
+	}
+
 	const clearStatus = () => {
 		if (status.isConnected) status.remove();
 	};
@@ -325,13 +356,104 @@ export async function mountGeoGebraApplet(
 			.catch(() => undefined);
 	};
 
+	const captureSnapshot = async (): Promise<string | null> => {
+		if (revoked || !webview.isConnected) return null;
+		if (snapshotInFlight) return snapshotInFlight;
+
+		snapshotInFlight = (async () => {
+			try {
+				const raw = await webview.executeJavaScript(
+					`(function () {
+  return new Promise(function (resolve) {
+    var deadline = Date.now() + 15000;
+    function finish(val) {
+      if (typeof val === "string" && val.length > 0) {
+        resolve(val.indexOf("data:") === 0 ? val : "data:image/png;base64," + val);
+      } else {
+        resolve(null);
+      }
+    }
+    function grab(api) {
+      try {
+        if (typeof api.getPNGBase64 === "function") {
+          var png = api.getPNGBase64(2, false);
+          if (typeof png === "string" && png.length > 0) {
+            finish(png);
+            return;
+          }
+        }
+      } catch (e) {}
+      try {
+        if (typeof api.getScreenshotBase64 === "function") {
+          api.getScreenshotBase64(function (b64) { finish(b64); });
+          return;
+        }
+      } catch (e) {}
+      resolve(null);
+    }
+    function poll() {
+      var hasHostReadyAttr = document.getElementById("ggb-host") !== null;
+      var settled = !hasHostReadyAttr || document.documentElement.getAttribute("data-ggb-ready") === "1";
+      var api = window.ggbApplet;
+      if (api && settled && (typeof api.getPNGBase64 === "function" || typeof api.getScreenshotBase64 === "function")) {
+        // Remote material iframes don't set data-ggb-ready; give them a short settle beat.
+        if (!hasHostReadyAttr) {
+          window.setTimeout(function () { grab(window.ggbApplet || api); }, 400);
+        } else {
+          grab(api);
+        }
+        return;
+      }
+      if (Date.now() >= deadline) {
+        resolve(null);
+        return;
+      }
+      window.setTimeout(poll, 150);
+    }
+    poll();
+  });
+})()`,
+					false
+				);
+				if (typeof raw === "string" && raw.startsWith("data:image/")) {
+					lastSnapshotAt = Date.now();
+					applySnapshot(raw);
+					options.onSnapshot?.(raw);
+					return raw;
+				}
+				return null;
+			} catch {
+				return null;
+			} finally {
+				snapshotInFlight = null;
+			}
+		})();
+
+		return snapshotInFlight;
+	};
+
 	const markReady = () => {
 		webviewReady = true;
 		clearStatus();
 		syncSize();
 		window.setTimeout(() => syncSize(), 300);
 		window.setTimeout(() => syncSize(), 1000);
+		void captureSnapshot();
 	};
+
+	const onWebviewBlur = () => {
+		if (!webviewReady || Date.now() - lastSnapshotAt < 500) return;
+		void captureSnapshot();
+	};
+	webview.addEventListener("blur", onWebviewBlur);
+	cleanups.push(() => webview.removeEventListener("blur", onWebviewBlur));
+
+	const onBeforePrint = () => {
+		if (!webviewReady) return;
+		void captureSnapshot();
+	};
+	window.addEventListener("beforeprint", onBeforePrint);
+	cleanups.push(() => window.removeEventListener("beforeprint", onBeforePrint));
 
 	const ro = new ResizeObserver(() => syncSize());
 	ro.observe(stage);
@@ -397,6 +519,7 @@ export async function mountGeoGebraApplet(
 })()`,
 			true
 		);
+		void captureSnapshot();
 	};
 
 	const save = async (): Promise<void> => {
@@ -407,6 +530,7 @@ export async function mountGeoGebraApplet(
 		const b64 = await getBase64();
 		const buffer = base64ToArrayBuffer(b64);
 		await ctx.plugin.app.vault.modifyBinary(file, buffer);
+		await captureSnapshot();
 	};
 
 	const attachSideActions = () => {
@@ -504,6 +628,7 @@ export async function mountGeoGebraApplet(
 			el: webview,
 			getBase64,
 			save,
+			captureSnapshot,
 			canSave,
 			revoke: () => {
 				revoked = true;
@@ -629,7 +754,10 @@ async function writeRuntimeHtml(
 	return {
 		fileUrl: pathToFileUrl(absolutePath),
 		cleanup: () => {
-			void adapter.remove(relativePath).catch(() => undefined);
+			// Delay removal slightly so cloned print/export views do not hit a missing file.
+			window.setTimeout(() => {
+				void adapter.remove(relativePath).catch(() => undefined);
+			}, 5000);
 		},
 	};
 }
@@ -858,8 +986,12 @@ function buildAppletHtml(
       applySize(api);
       applyCoordSystem(api);
       window.setTimeout(function () { applyUi(api); applySize(api); applyCoordSystem(api); }, 0);
-      window.setTimeout(function () { applyUi(api); applySize(api); applyCoordSystem(api); }, 250);
-      document.documentElement.setAttribute("data-ggb-ready", "1");
+      window.setTimeout(function () {
+        applyUi(api);
+        applySize(api);
+        applyCoordSystem(api);
+        document.documentElement.setAttribute("data-ggb-ready", "1");
+      }, 250);
     };
     if (typeof GGBApplet !== "function") {
       fail(${JSON.stringify(t("loader.buildAppletHtml.EngineLoadFailed"))});

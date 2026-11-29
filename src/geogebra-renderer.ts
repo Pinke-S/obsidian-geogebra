@@ -9,6 +9,7 @@ import {
 	resolveGgbFile,
 	type MountedApplet,
 } from "./geogebra-loader";
+import { buildSnapshotKey } from "./geogebra-snapshot";
 import {
 	findEmbedDisplayInCache,
 	parseEmbedDisplay,
@@ -58,6 +59,7 @@ export class GeoGebraRenderChild extends MarkdownRenderChild {
 	private ensureAttrWatch(): void {
 		if (this.attrObserver) return;
 		this.attrObserver = new MutationObserver(() => {
+			if (!this.containerEl.isConnected) return;
 			const next = sizeKey(this.effectiveConfig());
 			if (next === this.lastSizeKey) return;
 			void this.render();
@@ -155,6 +157,31 @@ export class GeoGebraRenderChild extends MarkdownRenderChild {
 			let ggbBase64: string | undefined;
 			const materialId = config.materialId;
 
+			const currentKey = () =>
+				buildSnapshotKey({
+					file,
+					materialId,
+					width,
+					height,
+					config,
+					settings: this.plugin.settings,
+				});
+
+			const initialKey = currentKey();
+			let initialSnapshot = initialKey
+				? this.plugin.snapshots.getSync(initialKey)
+				: undefined;
+
+			// Render a cached snapshot synchronously when available so DOM-cloning
+			// exporters see an <img> immediately without waiting for async file reads.
+			if (initialSnapshot) {
+				this.containerEl.addClass("geogebra-has-snapshot");
+				this.containerEl.createEl("img", {
+					cls: "geogebra-print-snapshot",
+					attr: { src: initialSnapshot, alt: config.caption ?? "" },
+				});
+			}
+
 			if (file) {
 				this.file = file;
 				const data = await this.plugin.app.vault.readBinary(file);
@@ -162,6 +189,11 @@ export class GeoGebraRenderChild extends MarkdownRenderChild {
 				ggbBase64 = arrayBufferToBase64(data);
 			} else if (!materialId) {
 				throw new Error(t("renderer.render.NoSource"));
+			}
+
+			if (!initialSnapshot && initialKey) {
+				initialSnapshot =
+					(await this.plugin.snapshots.get(initialKey)) ?? undefined;
 			}
 
 			if (token !== this.generation) return;
@@ -184,6 +216,13 @@ export class GeoGebraRenderChild extends MarkdownRenderChild {
 					ggbBase64,
 					materialId,
 					saveFile: file ?? undefined,
+					initialSnapshot,
+					onSnapshot: (dataUrl) => {
+						const key = currentKey();
+						if (key) {
+							void this.plugin.snapshots.set(key, dataUrl);
+						}
+					},
 				},
 				{ plugin: this.plugin }
 			);

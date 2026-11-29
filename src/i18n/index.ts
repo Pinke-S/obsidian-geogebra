@@ -4,68 +4,71 @@ import zh from "./zh.json";
 
 export type SupportedLanguages = "en" | "da" | "zh";
 
-const translations = {
+const localeCatalog = {
 	en,
 	da,
 	zh,
 } satisfies Record<SupportedLanguages, typeof en>;
 
-let currentLanguage: SupportedLanguages = "en";
+let activeLanguage: SupportedLanguages = "en";
 
-export function isSupportedLanguage(value: unknown): value is SupportedLanguages {
-	return typeof value === "string" && value in translations;
-}
-
-export function setLanguage(language: SupportedLanguages) {
-	if (isSupportedLanguage(language)) {
-		currentLanguage = language;
-	}
-}
-
-/** Every text key, taken from `da.json`, so a missing or misspelt key fails in `tsc`. */
 export type TextKey = keyof typeof en;
 
-/** `K` without `_one`, or `never` if `K` does not end in `_one`. */
-type WithoutOne<K> = K extends `${infer B}_one` ? B : never;
-
-/** The keys that have a `_one` and an `_other` form, without the suffix. */
-export type PluralKey = WithoutOne<TextKey>;
+/** Base keys that define both `<key>_one` and `<key>_other` entries. */
+export type PluralKey = {
+	[K in TextKey]: K extends `${infer Base}_one`
+		? `${Base}_other` extends TextKey
+			? Base
+			: never
+		: never;
+}[TextKey];
 
 export type TextParams = Record<string, string | number>;
 
-const texts: Record<TextKey, string> = en;
+const PLACEHOLDER_RE = /\{([a-zA-Z0-9_]+)\}/g;
 
-/**
- * Looks up a text shown in the app. Another language is added as a JSON file
- * with the same keys as `da.json`.
- *
- * @param key - The text's key in `da.json`, e.g. `"note.save"`. A key built
- * from a type, e.g. `` `journalField.${field}` ``, is checked for every value
- * of the type.
- * @param params - Values for the `{name}` placeholders in the text.
- * @returns The text with the placeholders filled in.
- */
-export function t(key: TextKey, params: TextParams = {}): string {
-	return translations[currentLanguage][key].replace(
-		/\{(\w+)\}/g,
-		(match, name: string) =>
-			name in params ? String(params[name]) : match,
-	);
+export function isSupportedLanguage(
+	value: unknown
+): value is SupportedLanguages {
+	return typeof value === "string" && Object.prototype.hasOwnProperty.call(localeCatalog, value);
 }
 
-/**
- * Looks up a text that depends on a count, e.g. `1 notering` or `3 noteringer`.
- *
- * @param key - The key without `_one` or `_other`, e.g. `"combined.count"`.
- * @param count - The count, also put into the text as `{count}`.
- * @param params - Values for the other placeholders in the text.
- * @returns The `_one` text when `count` is 1, otherwise the `_other` text.
- */
+export function setLanguage(language: SupportedLanguages): void {
+	if (isSupportedLanguage(language)) {
+		activeLanguage = language;
+	}
+}
+
+function interpolate(template: string, params?: TextParams): string {
+	if (!params) return template;
+	return template.replace(PLACEHOLDER_RE, (token, name: string) => {
+		if (Object.prototype.hasOwnProperty.call(params, name)) {
+			return String(params[name]);
+		}
+		return token;
+	});
+}
+
+/** Resolve a localized message and substitute `{param}` placeholders. */
+export function t(key: TextKey, params?: TextParams): string {
+	const dict = localeCatalog[activeLanguage];
+	const raw = dict[key] ?? localeCatalog.en[key];
+	return interpolate(raw, params);
+}
+
+/** Resolve a count-dependent message (`_one` / `_other`) with `{count}` filled in. */
 export function tn(
 	key: PluralKey,
 	count: number,
-	params: TextParams = {},
+	params?: TextParams
 ): string {
-	const form = count === 1 ? "one" : "other";
-	return t(`${key}_${form}`, { ...params, count });
+	let form: "one" | "other" = count === 1 ? "one" : "other";
+	try {
+		const rule = new Intl.PluralRules(activeLanguage).select(count);
+		form = rule === "one" ? "one" : "other";
+	} catch {
+		// Fallback when Intl.PluralRules rejects the locale tag.
+	}
+	const resolvedKey = `${key}_${form}` as TextKey;
+	return t(resolvedKey, { ...params, count });
 }
